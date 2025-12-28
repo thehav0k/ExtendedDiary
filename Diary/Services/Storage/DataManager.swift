@@ -47,10 +47,23 @@ class DataManager: ObservableObject {
     }
     
     func deleteDiary(_ diary: Diary) {
-        // Delete all pages first
-        for page in diary.pages {
-            persistence.container.viewContext.delete(page)
+        // Get diary ID before any deletion
+        let diaryID = diary.id
+        
+        // Fetch pages using ID directly to avoid accessing the diary object's computed property
+        let request: NSFetchRequest<Entry> = Entry.fetchRequest()
+        request.predicate = NSPredicate(format: "diaryID == %@", diaryID as CVarArg)
+        
+        do {
+            let pages = try persistence.container.viewContext.fetch(request)
+            for page in pages {
+                persistence.container.viewContext.delete(page)
+            }
+        } catch {
+            print("Error fetching pages for deletion: \(error)")
         }
+        
+        // Delete the diary
         persistence.container.viewContext.delete(diary)
         saveContext()
         fetchDiaries()

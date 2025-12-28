@@ -86,7 +86,12 @@ struct DiaryPageView: View {
                 .help("Page Effects")
             }
         }
-        .sheet(isPresented: $showEffectsPanel) {
+        .sheet(isPresented: $showEffectsPanel, onDismiss: {
+            // Reload page to refresh effects
+            if let page = currentPage {
+                viewModel.loadPage(page)
+            }
+        }) {
             if let page = currentPage {
                 PageEffectsSheet(entry: page, dataManager: dataManager)
             }
@@ -607,6 +612,9 @@ class DiaryPageViewModel: ObservableObject {
     }
     
     func loadPage(_ page: Entry) {
+        // Refresh the managed object to get latest data from Core Data
+        page.managedObjectContext?.refresh(page, mergeChanges: true)
+        
         currentPage = page
         currentStyle = HandwritingStyle.defaultStyles.first(where: { $0.id == page.styleID }) ?? .elegant
         currentPaper = PaperStyle.defaultPapers.first(where: { $0.id == page.paperStyleID }) ?? .classic

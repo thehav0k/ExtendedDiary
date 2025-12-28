@@ -72,6 +72,13 @@ struct HomeView: View {
                                     }
                                     .contextMenu {
                                         Button(role: .destructive) {
+                                            // Clear any references before deleting
+                                            if selectedDiary == diary {
+                                                selectedDiary = nil
+                                            }
+                                            if hoverDiary == diary {
+                                                hoverDiary = nil
+                                            }
                                             dataManager.deleteDiary(diary)
                                         } label: {
                                             Label("Delete Diary", systemImage: "trash")

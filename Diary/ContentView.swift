@@ -117,6 +117,7 @@ struct DiaryHomeView: View {
     @State private var diaryToUnlock: Diary?
     @State private var showPinEntry = false
     @State private var showSetPinSheet = false
+    @State private var showRemovePinSheet = false
     @State private var pinEntryDiary: Diary?
     @AppStorage("preferredColorScheme") private var preferredColorScheme: ColorSchemeMode = .system
     
@@ -182,6 +183,11 @@ struct DiaryHomeView: View {
         .sheet(isPresented: $showSetPinSheet) {
             if let diary = pinEntryDiary {
                 SetPinSheet(diary: diary, dataManager: dataManager)
+            }
+        }
+        .sheet(isPresented: $showRemovePinSheet) {
+            if let diary = pinEntryDiary {
+                RemovePinSheet(diary: diary, dataManager: dataManager)
             }
         }
     }
@@ -255,8 +261,8 @@ struct DiaryHomeView: View {
                     .contextMenu {
                         if diary.isLocked {
                             Button {
-                                diary.removePin()
-                                dataManager.saveChanges()
+                                pinEntryDiary = diary
+                                showRemovePinSheet = true
                             } label: {
                                 Label("Remove PIN", systemImage: "lock.open")
                             }
@@ -272,6 +278,16 @@ struct DiaryHomeView: View {
                         Divider()
                         
                         Button(role: .destructive) {
+                            // Clear any references before deleting
+                            if selectedDiary == diary {
+                                selectedDiary = nil
+                            }
+                            if hoverDiary == diary {
+                                hoverDiary = nil
+                            }
+                            if pinEntryDiary == diary {
+                                pinEntryDiary = nil
+                            }
                             dataManager.deleteDiary(diary)
                         } label: {
                             Label("Delete Diary", systemImage: "trash")
@@ -544,6 +560,91 @@ struct SetPinSheet: View {
         }
         
         diary.setPin(pin)
+        dataManager.saveChanges()
+        dismiss()
+    }
+}
+
+// MARK: - Remove PIN Sheet (requires verification)
+
+struct RemovePinSheet: View {
+    let diary: Diary
+    @ObservedObject var dataManager: DataManager
+    
+    @Environment(\.dismiss) private var dismiss
+    @State private var pin = ""
+    @State private var showError = false
+    @State private var errorMessage = "Incorrect PIN"
+    @FocusState private var isFocused: Bool
+    
+    var body: some View {
+        VStack(spacing: 24) {
+            // Unlock icon
+            ZStack {
+                Circle()
+                    .fill(Color.orange.opacity(0.1))
+                    .frame(width: 80, height: 80)
+                
+                Image(systemName: "lock.open.fill")
+                    .font(.system(size: 32))
+                    .foregroundStyle(.orange)
+            }
+            
+            VStack(spacing: 8) {
+                Text("Remove PIN")
+                    .font(.system(size: 20, weight: .semibold, design: .serif))
+                
+                Text("Enter current PIN to unlock \"\(diary.name)\"")
+                    .font(.system(size: 14, design: .serif))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            
+            SecureField("Enter Current PIN", text: $pin)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 180)
+                .multilineTextAlignment(.center)
+                .focused($isFocused)
+                .onSubmit {
+                    verifyAndRemove()
+                }
+            
+            if showError {
+                Text(errorMessage)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.red)
+            }
+            
+            HStack(spacing: 16) {
+                Button("Cancel") {
+                    dismiss()
+                }
+                .buttonStyle(.bordered)
+                
+                Button("Remove PIN") {
+                    verifyAndRemove()
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.orange)
+                .disabled(pin.isEmpty)
+            }
+        }
+        .padding(32)
+        .frame(width: 320)
+        .onAppear {
+            isFocused = true
+        }
+    }
+    
+    private func verifyAndRemove() {
+        guard diary.verifyPin(pin) else {
+            showError = true
+            errorMessage = "Incorrect PIN. Please try again."
+            pin = ""
+            return
+        }
+        
+        diary.removePin()
         dataManager.saveChanges()
         dismiss()
     }

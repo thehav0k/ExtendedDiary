@@ -42,18 +42,27 @@ extension Diary {
     // MARK: - PIN Helpers
     
     func setPin(_ pin: String) {
-        // Simple hash for demo - use proper hashing in production
-        pinHash = String(pin.hashValue)
+        // Use a stable hash that persists across app launches
+        pinHash = stableHash(pin)
         isLocked = true
     }
     
     func verifyPin(_ pin: String) -> Bool {
         guard let storedHash = pinHash else { return false }
-        return storedHash == String(pin.hashValue)
+        return storedHash == stableHash(pin)
     }
     
     func removePin() {
         pinHash = nil
         isLocked = false
+    }
+    
+    // Stable hash function that works across app launches
+    private func stableHash(_ string: String) -> String {
+        var hash: UInt64 = 5381
+        for char in string.utf8 {
+            hash = ((hash << 5) &+ hash) &+ UInt64(char)
+        }
+        return String(hash)
     }
 }
